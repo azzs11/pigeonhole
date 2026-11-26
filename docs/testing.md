@@ -11,7 +11,7 @@ Docker Desktop), on 2026-11-25 and 2026-11-26.
 | Line coverage | 85.6% of `src/` | `bench/results/coverage/summary.json` |
 | MailChaos, 5 seeds × 10,000 messages | 0 lost, 0 duplicates for the outbox + Unknown design | `bench/results/mailchaos-seeds/` |
 | Real crash test (`kill -9`) | 0 lost, 0 duplicates across 23,000 messages and 129 kills | `bench/results/crash/` |
-| Load test, accept path | after three fixes, 500 req/s went from mostly failing to clean (single run on a busy laptop); repeat runs drifted more than 10×, so no ceiling is claimed | `bench/results/load/` |
+| Load test, accept path (clean runner, 3 rounds) | one tenant: clean at 500 req/s (p99 9–12 ms), fails at 750. Twenty tenants: clean at 750 req/s, queue but don't fail above it | `bench/results/load/ci/` |
 | Mutation testing | Domain 34.0% → 55.3%, Guard 37.9% → 49.7% (88.3% of covered code), Application 53.1% → 66.0% | `bench/results/mutation/summary.json` |
 
 ## 1. Property-based tests
@@ -204,10 +204,31 @@ time: a fresh database, the worker stopped (the accept path only), API and Postg
 
 The same configuration gave opposite results between rounds. One tenant was clean at 750/s in
 round 1 and failed at 500/s in round 2. Load average on the host stayed at 9–11 on 10 cores even
-with the benchmark idle, because other desktop apps were using the CPU. No ceiling can be read
-from this, and none is claimed. The manually triggered `load` workflow
-(`.github/workflows/load.yml`) runs the same script on a clean GitHub runner, three rounds of each
-configuration, and uploads the results. Its numbers replace this section once it has run.
+with the benchmark idle, because other desktop apps were using the CPU. No ceiling can be read from
+these runs.
+
+### 5.2 One tenant against twenty, on a clean runner
+
+The manually triggered `load` workflow (`.github/workflows/load.yml`, run 45766373709) runs the
+same script on a fresh GitHub runner: 4 vCPU, Ubuntu, with the load generator on the same runner.
+It does three rounds of each configuration, alternated (`bench/results/load/ci/`). This time the
+rounds agree:
+
+| | 250/s | 500/s | 750/s | 1,000/s | 1,250/s |
+|---|---|---|---|---|---|
+| 1 tenant, 3 rounds | 0 errors, p99 12–56 ms | 0 errors, p99 9–12 ms | 11,028–14,614 timeouts | 21,438–22,033 timeouts | 27,258–30,178 timeouts |
+| 20 tenants, 3 rounds | 0 errors, p99 8–10 ms | 0 errors, p99 10–11 ms | 0 errors, p99 250–423 ms | 0 errors, p50 5.2–6.1 s | 0 errors, p50 9.6–11.3 s |
+
+What this shows:
+
+- **One tenant tops out between 500 and 750 req/s.** Every accept for a tenant takes its row lock
+  for the quota update, so a single tenant's accepts run one after another. Twenty tenants at the
+  same total rate are clean, which confirms the tenant row is the single-tenant bound.
+- **The service as a whole sustains about 750 req/s** with API and PostgreSQL limited to 2 vCPU
+  each. Above that it queues rather than fails: zero errors at 1,000 and 1,250 req/s, but
+  latency in seconds.
+- **Raising the single-tenant limit** would mean taking the quota off the hot row, for example by
+  reserving it in batches or keeping counters per time slice. Not done yet.
 
 ## 6. Mutation testing
 
@@ -276,7 +297,7 @@ Status: the harness builds and is ready, but it has not been run yet (it needs a
 ## 8. Not done
 
 - **Network faults through Toxiproxy.**
-- **A trustworthy load ceiling**, from the `load` workflow on a clean runner (section 5.1).
+- **A higher single-tenant ceiling** (quota off the hot row, section 5.2).
 
 ## Reproduce
 
