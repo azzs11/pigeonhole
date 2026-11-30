@@ -35,6 +35,14 @@ jobs:
       - name: Restore
         run: dotnet restore Relay.slnx
 
+      - name: Vulnerable packages (direct and transitive)
+        run: |
+          dotnet list Relay.slnx package --vulnerable --include-transitive --format json > vulnerable.json
+          if jq -e '[.projects[].frameworks[]?.topLevelPackages[]?, .projects[].frameworks[]?.transitivePackages[]?] | any(.vulnerabilities)' vulnerable.json > /dev/null; then
+            dotnet list Relay.slnx package --vulnerable --include-transitive
+            exit 1
+          fi
+
       - name: Format check
         run: dotnet format Relay.slnx --verify-no-changes --no-restore
 
@@ -71,6 +79,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Typecheck
         run: npx tsc -b
       - name: Component tests
