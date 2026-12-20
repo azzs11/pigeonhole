@@ -55,4 +55,9 @@
     <PackageVersion Include="WireMock.Net" Version="2.34.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Transitive pins">
+    <!-- GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89: 11.0.0 is vulnerable, fixed in 11.0.1 -->
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
+  </ItemGroup>
+
 </Project>
