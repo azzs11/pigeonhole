@@ -294,7 +294,39 @@ Each scenario runs twice, Guard off and Guard on. It measures:
 
 Status: the harness builds and is ready, but it has not been run yet (it needs a Claude API key).
 
-## 8. Not done
+## 8. The Gauntlet
+
+`bench/run-gauntlet.sh --mutation` attacks the current code and writes one report,
+`bench/results/gauntlet/latest.json`. It runs every night on the latest `main`
+([runs](https://github.com/azzs11/pigeonhole/actions/workflows/gauntlet.yml)). `--quick` takes about three
+minutes.
+
+| Part | What must hold |
+|---|---|
+| Clock attacks | Workers whose clocks are ten minutes out, or jump, never take a message that is being sent |
+| Poison attacks | NUL characters, 10,000 recipients, 12 MB bodies and broken JSON get a 4xx, never a 5xx |
+| Injection attacks | What a real SMTP server received has only the recipient that was named |
+| Isolation attacks | One tenant, or another run of the same tenant, tries every endpoint in the API contract on someone else's data. A new endpoint fails until it is covered |
+| API fuzzing | Schemathesis, with a tenant key and an agent's run token: no 5xx |
+| MailChaos | 0 lost, under 1 duplicate per 10,000, with a new seed every day |
+| AgentMailBench | The Guard's three targets |
+| Mutation testing | No project's score more than 10% below the stored one |
+
+A part that doesn't finish counts as a failure. The attacks are ordinary integration tests
+(`tests/Relay.IntegrationTests/Gauntlet`), so they also run on every push.
+
+Two more jobs run weekly: the load test, which fails if the sustained rate drops by more than 10%
+(`bench/check_load.py`), and an OWASP ZAP baseline scan of the dashboard (`deploy/zap-baseline.conf`).
+
+### What it found while it was being built
+
+- **A worker with a fast clock took over messages that were still being sent.** Every process now uses
+  the database's clock ([ADR 0012](adr/0012-one-shared-clock.md)).
+- **A NUL character in a body, a run name or a cursor gave a 500**, because PostgreSQL can't store it. Now a 400.
+- **Refusals became a 500 for a client that doesn't accept JSON.** It now gets the right status with no body.
+- **The dashboard sent no security headers.** It now sends a content security policy and the usual four others.
+
+## 9. Not done
 
 - **Network faults through Toxiproxy.**
 - **A higher single-tenant ceiling** (quota off the hot row, section 5.2).
@@ -309,6 +341,7 @@ dotnet run -c Release --project bench/MailChaos -- --rates 0.05,0.1 --seed 3 --o
 docker compose -f compose.yaml -f bench/stack/compose.bench.yaml up -d --build
 bench/crash-test.sh <api-key> 5000 3 1.0 45
 bench/run-load.sh 20 my-run                            # fresh stack, 20 tenants
+bench/run-gauntlet.sh --quick                           # every attack, one report
 bench/run-mutation.sh                                   # Stryker on Domain, Guard, Application
 dotnet run -c Release --project bench/LoadTest -- --key <api-key>    # targets the bench overlay's API port
 ```

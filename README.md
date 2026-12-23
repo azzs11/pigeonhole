@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/azzs11/pigeonhole/actions/workflows/ci.yml"><img src="https://github.com/azzs11/pigeonhole/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+  <a href="https://github.com/azzs11/pigeonhole/actions/workflows/gauntlet.yml"><img src="https://github.com/azzs11/pigeonhole/actions/workflows/gauntlet.yml/badge.svg" alt="gauntlet"></a>
   <a href="https://github.com/azzs11/pigeonhole/releases"><img src="https://img.shields.io/github/v/release/azzs11/pigeonhole?label=release" alt="release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
 </p>
@@ -92,10 +93,11 @@ Each figure here links to the results file it came from. Full method and raw num
 <!-- testing:start -->
 | Test | What it does | Result |
 |---|---|---|
-| Unit, architecture and integration tests | xUnit against real PostgreSQL and Mailpit (Testcontainers) | 241 tests (159 unit, 8 architecture, 74 integration), all passing |
+| Unit, architecture and integration tests | xUnit against real PostgreSQL and Mailpit (Testcontainers) | 258 tests (159 unit, 8 architecture, 91 integration), all passing |
 | Property-based tests (FsCheck) | 7 invariants (state machine, backoff bounds, fingerprinting, the card scanner, header injection), 2,000 generated cases each | all hold |
 | Line coverage | unit + integration, migrations and generated code excluded | 85.6% ([summary](bench/results/coverage/summary.json)) |
 | MailChaos across seeds | 5 seeds × 10,000 messages at 5% and 10% faults | 0 lost, 0 duplicates in every run ([runs](bench/results/mailchaos-seeds/)) |
+| The Gauntlet, every night | wrong clocks, poison requests, header injection, one tenant attacking another, API fuzzing, then MailChaos, AgentMailBench and mutation testing on the latest code | [latest runs](https://github.com/azzs11/pigeonhole/actions/workflows/gauntlet.yml) ([what it checks](docs/testing.md#8-the-gauntlet)) |
 | Real crash test | `kill -9` of live worker containers about once a second while they deliver 23,000 messages over SMTP | 0 lost, 0 duplicates; 40 left in Unknown, 15 of which never arrived and wait for an operator ([runs](bench/results/crash/)) |
 | Mutation testing (Stryker.NET) | small deliberate bugs in Domain, Guard and Application; does a unit test notice? | 34–53% at first; 55–66% after 38 targeted tests (Guard: 88% of covered code) ([summary](bench/results/mutation/summary.json)) |
 | Load test (open loop) | accept path on a clean CI runner, API and PostgreSQL limited to 2 vCPU each, 3 rounds | one tenant: 500 req/s with no errors (p99 9–12 ms), fails at 750. Twenty tenants: 750 req/s with no errors; above that requests queue but don't fail ([details](docs/testing.md#52-one-tenant-against-twenty-on-a-clean-runner)) |

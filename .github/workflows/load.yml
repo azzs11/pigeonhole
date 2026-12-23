@@ -2,8 +2,11 @@ name: load
 
 # Accept-path load test on a clean runner: a laptop with other apps open varies by more than 10x
 # between identical runs (docs/testing.md). Three rounds of 1 tenant vs 20 tenants, alternated,
-# each from a fresh database. Manual only: it takes about 25 minutes.
+# each from a fresh database. Weekly, because it takes about 25 minutes. Fails if the sustained rate drops by
+# more than 10% against the stored results (bench/check_load.py).
 on:
+  schedule:
+    - cron: "11 3 * * 0"
   workflow_dispatch:
     inputs:
       rates:
@@ -29,14 +32,21 @@ jobs:
 
       - name: Run 1 vs 20 tenants, three rounds
         env:
-          RATES: ${{ inputs.rates }}
+          RATES: ${{ inputs.rates || '250,500,750,1000,1250' }}
         run: |
           nproc
+          mv bench/results/load/ci "$RUNNER_TEMP/stored"
           for round in 1 2 3; do
             for tenants in 1 20; do
               bench/run-load.sh "$tenants" "ci-tenants-$tenants-r$round" "$RATES"
             done
           done
+
+      - name: Compare with the stored results
+        run: |
+          mkdir "$RUNNER_TEMP/new"
+          cp bench/results/load/ci-*.json "$RUNNER_TEMP/new/"
+          python3 -I bench/check_load.py "$RUNNER_TEMP/stored" "$RUNNER_TEMP/new"
 
       - name: Upload results
         if: always()
