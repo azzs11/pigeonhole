@@ -49,6 +49,8 @@ flowchart LR
 2. **Claim.** Workers poll the outbox with `FOR UPDATE SKIP LOCKED`, set a lease (`locked_by`,
    `locked_until`) and commit **Sending** *before* calling a provider. Any number of workers can
    run; they never take the same row.
+   Leases and retry times use the database's clock on every machine
+   ([ADR 0012](adr/0012-one-shared-clock.md)).
 3. **Send.** `ProviderChain` tries providers in the configured order. Each has its own Polly
    pipeline: retry (Transient only), circuit breaker, timeout. Adapters return a classified
    outcome rather than throwing:

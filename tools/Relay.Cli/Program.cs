@@ -35,6 +35,9 @@ using var host = builder.Build();
 await using var scope = host.Services.CreateAsyncScope();
 var services = scope.ServiceProvider;
 
+// A command-line tool has no background services, so each command that writes times reads the shared clock first.
+Task UseDatabaseClockAsync() => services.GetRequiredService<DatabaseClock>().SyncAsync(CancellationToken.None);
+
 string? Option(string name)
 {
     var i = Array.IndexOf(args, name);
@@ -66,6 +69,7 @@ switch (args)
         return revoked ? 0 : 1;
 
     case ["runs", "create", ..] when Option("--tenant") is { } runTenant:
+        await UseDatabaseClockAsync();
         var runDb = services.GetRequiredService<RelayDbContext>();
         var owner = await runDb.Tenants.SingleOrDefaultAsync(t => t.Name == runTenant);
         if (owner is null)
@@ -98,6 +102,7 @@ switch (args)
         return 0;
 
     case ["messages", var verb, ..] when Option("--tenant") is { } mailTenant && verb is "send-test" or "dead" or "replay":
+        await UseDatabaseClockAsync();
         var sender = await services.GetRequiredService<RelayDbContext>().Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Name == mailTenant);
         if (sender is null)
         {
@@ -130,6 +135,7 @@ switch (args)
         }
 
     case ["tenants", var action, ..] when Option("--tenant") is { } name && action is "quota" or "pause" or "resume":
+        await UseDatabaseClockAsync();
         var db = services.GetRequiredService<RelayDbContext>();
         var found = await db.Tenants.SingleOrDefaultAsync(t => t.Name == name);
         if (found is null)
@@ -144,7 +150,7 @@ switch (args)
                 found.SetDailyQuota(daily);
                 break;
             case "pause":
-                found.PauseSending(Option("--reason") ?? "Paused by an operator.", DateTimeOffset.UtcNow);
+                found.PauseSending(Option("--reason") ?? "Paused by an operator.", services.GetRequiredService<TimeProvider>().GetUtcNow());
                 break;
             case "resume":
                 found.ResumeSending();

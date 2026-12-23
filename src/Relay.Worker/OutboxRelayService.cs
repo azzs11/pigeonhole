@@ -1,14 +1,16 @@
 using Relay.Application;
 using Relay.Infrastructure.Delivery;
+using Relay.Infrastructure.Persistence;
 
 namespace Relay.Worker;
 
 /// <summary>Polls the outbox. Runs as many instances as you like; claiming is SKIP LOCKED.</summary>
 internal sealed partial class OutboxRelayService(
-    DeliveryEngine engine, DeliveryOptions options, TimeProvider time, ILogger<OutboxRelayService> logger) : BackgroundService
+    DeliveryEngine engine, DeliveryOptions options, DatabaseClock clock, TimeProvider time, ILogger<OutboxRelayService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await clock.Synced.WaitAsync(stoppingToken); // never take a lease on this machine's own idea of the time
         LogStarted(logger, engine.WorkerId);
         while (!stoppingToken.IsCancellationRequested)
         {

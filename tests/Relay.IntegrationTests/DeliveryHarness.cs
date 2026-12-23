@@ -50,13 +50,30 @@ public sealed class DeliveryHarness : IAsyncDisposable
         return new DeliveryHarness(provider, connectionString, time);
     }
 
-    public async Task<Guid> AcceptAsync(string subject = "Hello")
+    /// <summary>Another worker on the same database, on a machine whose local clock is <paramref name="localClock"/>.</summary>
+    public DeliveryHarness OnAnotherMachine(TimeProvider localClock, params IEmailProvider[] providers)
+    {
+        ArgumentNullException.ThrowIfNull(providers);
+        var services = new ServiceCollection().AddLogging()
+            .AddRelayCore(ConnectionString, new MessagingOptions())
+            .AddRelayDelivery(Services.GetRequiredService<DeliveryOptions>())
+            .AddSingleton(sp => new DatabaseClock(sp.GetRequiredService<IServiceScopeFactory>(), localClock));
+        foreach (var p in providers)
+        {
+            services.AddSingleton(p);
+        }
+
+        var provider = services.BuildServiceProvider();
+        return new DeliveryHarness(provider, ConnectionString, time: null);
+    }
+
+    public async Task<Guid> AcceptAsync(string subject = "Hello", string to = "to@example.test", string? html = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var keys = scope.ServiceProvider.GetRequiredService<ApiKeyService>();
         var tenant = (await keys.IssueAsync("delivery", "k", Scopes.All, default)).Key.TenantId;
         var outcome = await scope.ServiceProvider.GetRequiredService<SendMessageHandler>().HandleAsync(
-            tenant, new SendMessageRequest { To = ["to@example.test"], Subject = subject, Text = "Body" }, null, default);
+            tenant, new SendMessageRequest { To = [to], Subject = subject, Text = "Body", Html = html }, null, default);
         return ((SendAccepted)outcome).Message.Id;
     }
 

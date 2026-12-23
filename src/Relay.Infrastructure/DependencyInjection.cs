@@ -22,7 +22,9 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<RelayDbContext>(o => o.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
-        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(sp => new DatabaseClock(sp.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System));
+        services.TryAddSingleton<TimeProvider>(sp => sp.GetRequiredService<DatabaseClock>());
+        services.AddHostedService<DatabaseClockService>();
         services.AddSingleton(messaging);
         services.AddScoped<IMessageRepository, MessageRepository>();
         services.AddScoped<IApiKeyStore, ApiKeyStore>();
