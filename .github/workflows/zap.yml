@@ -1,0 +1,39 @@
+name: zap
+
+# Weekly OWASP ZAP baseline scan of the dashboard, served as `docker compose up` serves it.
+# deploy/zap-baseline.conf says which findings fail and why the others do not apply.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [deploy/nginx.conf, deploy/zap-baseline.conf, .github/workflows/zap.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start the sandbox stack
+        run: docker compose up -d --build --wait --wait-timeout 300 postgres mailpit api web
+
+      - name: Scan
+        run: |
+          mkdir -m 777 zap
+          cp deploy/zap-baseline.conf zap/
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk" \
+            ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t http://localhost:5173 -c zap-baseline.conf -r report.html -m 1
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-${{ github.run_number }}
+          path: zap/report.html
+          retention-days: 30
