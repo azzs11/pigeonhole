@@ -13,6 +13,7 @@ public sealed class Message
         [MessageStatus.Sending] = [MessageStatus.Sent, MessageStatus.Unknown, MessageStatus.Accepted, MessageStatus.DeadLettered],
         [MessageStatus.Unknown] = [MessageStatus.Sent, MessageStatus.Accepted, MessageStatus.DeadLettered],
         [MessageStatus.Sent] = [MessageStatus.Delivered, MessageStatus.Bounced, MessageStatus.Accepted],
+        [MessageStatus.DeadLettered] = [MessageStatus.Accepted],
     };
 
     private readonly List<MessageEvent> _events = [];
@@ -46,6 +47,29 @@ public sealed class Message
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
     public IReadOnlyList<MessageEvent> Events => _events;
+
+    /// <summary>
+    /// True when an attempt ended Unknown and nothing has settled it since: a provider may already
+    /// have the message, so another send could be a duplicate. Needs <see cref="Events"/> loaded.
+    /// </summary>
+    public bool MayHaveBeenSent
+    {
+        get
+        {
+            var uncertain = false;
+            foreach (var e in _events.OrderBy(e => e.Sequence))
+            {
+                uncertain = e.ToStatus switch
+                {
+                    MessageStatus.Unknown => true,
+                    MessageStatus.Sent => false,
+                    _ => uncertain,
+                };
+            }
+
+            return uncertain;
+        }
+    }
 
     public static bool IsTerminal(MessageStatus status) => !Allowed.ContainsKey(status);
 

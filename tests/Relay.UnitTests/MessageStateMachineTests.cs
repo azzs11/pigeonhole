@@ -56,7 +56,6 @@ public class MessageStateMachineTests
     [Theory]
     [InlineData(MessageStatus.Delivered)]
     [InlineData(MessageStatus.Bounced)]
-    [InlineData(MessageStatus.DeadLettered)]
     [InlineData(MessageStatus.Rejected)]
     public void Terminal_states_accept_no_further_moves(MessageStatus terminal)
     {
@@ -65,6 +64,31 @@ public class MessageStateMachineTests
         {
             Message.CanTransition(terminal, to).ShouldBeFalse($"{terminal} -> {to}");
         }
+    }
+
+    [Fact]
+    public void A_dead_letter_can_only_go_back_to_the_queue()
+    {
+        Enum.GetValues<MessageStatus>().Where(to => Message.CanTransition(MessageStatus.DeadLettered, to))
+            .ShouldBe([MessageStatus.Accepted]);
+    }
+
+    [Theory]
+    [InlineData(false, MessageStatus.Sending, MessageStatus.Accepted, MessageStatus.Sending, MessageStatus.DeadLettered)]
+    [InlineData(true, MessageStatus.Sending, MessageStatus.Unknown)]
+    [InlineData(true, MessageStatus.Sending, MessageStatus.Unknown, MessageStatus.Accepted, MessageStatus.Sending, MessageStatus.Accepted)]
+    [InlineData(false, MessageStatus.Sending, MessageStatus.Unknown, MessageStatus.Sent, MessageStatus.Accepted)]
+    [InlineData(true, MessageStatus.Sending, MessageStatus.Unknown, MessageStatus.DeadLettered, MessageStatus.Accepted)]
+    public void May_have_been_sent_until_something_settles_an_unknown_outcome(bool expected, params MessageStatus[] path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var m = NewMessage();
+        foreach (var to in path)
+        {
+            m.Transition(to, T0).Succeeded.ShouldBeTrue($"-> {to}");
+        }
+
+        m.MayHaveBeenSent.ShouldBe(expected);
     }
 
     [Fact]

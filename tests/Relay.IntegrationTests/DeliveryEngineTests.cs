@@ -132,6 +132,48 @@ public class DeliveryEngineTests(RelayFixture fixture)
     }
 
     [Fact]
+    public async Task Transient_failure_after_an_unknown_outcome_never_fails_over()
+    {
+        // The first attempt may have reached "idem". Only "idem" can tell a retry is a duplicate, so
+        // a failed retry must not open the way to a provider that would send a second copy.
+        var resendLike = new ScriptedProvider("idem", true,
+            ProviderOutcome.Unknown("502"), ProviderOutcome.Transient("503"), ProviderOutcome.Transient("503"));
+        var backup = new ScriptedProvider("backup", false, ProviderOutcome.Sent("b"));
+        await using var h = await DeliveryHarness.CreateAsync(
+            fixture, Fast with { ProviderRetries = 0 }, Providers(resendLike, backup));
+        var id = await h.AcceptAsync();
+
+        for (var attempt = 1; attempt <= Fast.MaxAttempts; attempt++)
+        {
+            (await h.Engine.RunOnceAsync(default)).ShouldBe(1);
+            h.Time!.Advance(TimeSpan.FromHours(2));
+        }
+
+        backup.Calls.ShouldBe(0);
+        resendLike.Calls.ShouldBe(Fast.MaxAttempts);
+
+        // Out of attempts, but the first one may have gone out: Unknown, which a provider event can
+        // still settle, and not a dead letter, which would claim that nothing was sent.
+        var (message, outbox) = await h.LoadAsync(id);
+        message.Status.ShouldBe(MessageStatus.Unknown);
+        outbox.ProcessedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Pinned_provider_removed_from_the_configuration_is_not_replaced()
+    {
+        var backup = new ScriptedProvider("backup", false, ProviderOutcome.Sent("b"));
+        var chain = new ProviderChain([backup], Fast, TimeProvider.System);
+        var email = new OutgoingEmail(Guid.NewGuid(), "<id@relay.test>", "from@relay.test", ["to@example.test"], [], [], "Hi", "Body", null);
+
+        var (outcome, provider) = await chain.SendAsync(email, "removed", default);
+
+        outcome.Kind.ShouldBe(ProviderOutcomeKind.Transient);
+        provider.ShouldBe("removed");
+        backup.Calls.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task Provider_timeout_is_unknown_not_failover()
     {
         var hanging = new HangingProvider("hanging");

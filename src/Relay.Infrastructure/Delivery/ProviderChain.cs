@@ -48,10 +48,14 @@ public sealed class ProviderChain
         var candidates = _providers.Where(p => pinnedProvider is null || string.Equals(p.Name, pinnedProvider, StringComparison.Ordinal)).ToList();
         if (candidates.Count == 0)
         {
-            candidates = [.. _providers];
+            // A pinned provider may already have the message. If it was removed from the configuration,
+            // sending through another one could deliver it twice.
+            return pinnedProvider is null
+                ? (ProviderOutcome.Transient("No delivery provider is configured"), "none")
+                : (ProviderOutcome.Transient($"Provider {pinnedProvider} is no longer configured"), pinnedProvider);
         }
 
-        (ProviderOutcome, string) last = (ProviderOutcome.Transient("No delivery provider is configured"), "none");
+        (ProviderOutcome, string) last = default;
         foreach (var provider in candidates)
         {
             using var activity = RelayTelemetry.Source.StartActivity("relay.provider.send");

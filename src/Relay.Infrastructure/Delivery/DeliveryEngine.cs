@@ -121,6 +121,14 @@ public sealed partial class DeliveryEngine(
                 message.Transition(MessageStatus.Sent, now, $"Sent via {provider}");
                 Complete(entry, now);
                 break;
+            case ProviderOutcomeKind.Rejected or ProviderOutcomeKind.Transient
+                when message.MayHaveBeenSent && (outcome.Kind == ProviderOutcomeKind.Rejected || entry.Attempts >= options.MaxAttempts):
+                // This attempt was not sent, but an earlier one may have been. A dead letter would claim
+                // nothing went out; Unknown is true, and a late provider event can still settle it.
+                message.Transition(MessageStatus.Unknown, now,
+                    $"Stopped after {entry.Attempts} attempts ({outcome.Detail}); an earlier attempt may have been sent");
+                Complete(entry, now);
+                break;
             case ProviderOutcomeKind.Rejected:
                 message.Transition(MessageStatus.DeadLettered, now, $"Rejected by {provider}: {outcome.Detail}");
                 Complete(entry, now);
@@ -132,7 +140,8 @@ public sealed partial class DeliveryEngine(
             case ProviderOutcomeKind.Transient:
                 var retryAt = now + Backoff.ForAttempt(entry.Attempts, options, RandomNumberGenerator.GetInt32(1001) / 1000.0);
                 message.Transition(MessageStatus.Accepted, now, $"Not sent ({outcome.Detail}); retry {retryAt:O}");
-                Reschedule(entry, retryAt, pinnedProvider: null);
+                // Keep the pin: only the provider that may have the message can tell a retry is a duplicate.
+                Reschedule(entry, retryAt, entry.PinnedProvider);
                 break;
             case ProviderOutcomeKind.Unknown:
                 message.Transition(MessageStatus.Unknown, now, $"Outcome unknown at {provider}: {outcome.Detail}");

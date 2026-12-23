@@ -102,6 +102,7 @@ public sealed class RelayDbContext(DbContextOptions<RelayDbContext> options) : D
         b.HasIndex(m => m.InternetMessageId).IsUnique();
         b.HasIndex(m => m.ProviderMessageId);
         b.Property(m => m.ContentHash).HasMaxLength(64).IsFixedLength();
+        b.Ignore(m => m.MayHaveBeenSent);
         b.HasIndex(m => m.AgentRunId);
         b.HasIndex(m => new { m.TenantId, m.ContentHash });
 
