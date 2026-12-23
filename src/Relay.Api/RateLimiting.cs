@@ -47,7 +47,7 @@ internal static class RateLimiting
                         Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                 }
 
-                await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new()
+                await context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().TryWriteAsync(new()
                 {
                     HttpContext = context.HttpContext,
                     ProblemDetails = { Status = StatusCodes.Status429TooManyRequests, Title = "Too many requests." },

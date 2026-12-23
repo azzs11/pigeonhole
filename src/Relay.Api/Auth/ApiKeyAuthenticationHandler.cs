@@ -61,7 +61,8 @@ internal sealed class ApiKeyAuthenticationHandler(
     private async Task WriteProblem(int status, string title)
     {
         Response.StatusCode = status;
-        await problemDetails.WriteAsync(new ProblemDetailsContext
+        // TryWrite: a client that accepts no JSON gets the status without a body, not an exception.
+        await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = Context,
             ProblemDetails = { Status = status, Title = title },

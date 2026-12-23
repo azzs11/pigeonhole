@@ -134,7 +134,7 @@ public sealed class SandboxService(
             db.SandboxSwitches.Add(s);
         }
 
-        s.DownProviders = [.. value.DownProviders.Distinct(StringComparer.Ordinal)];
+        s.DownProviders = [.. (value.DownProviders ?? []).OfType<string>().Distinct(StringComparer.Ordinal)];
         s.DelayMilliseconds = Math.Clamp(value.DelayMilliseconds, 0, 10_000);
         s.CrashRate = Math.Clamp(value.CrashRate, 0, 0.5);
         s.UpdatedAt = time.GetUtcNow();

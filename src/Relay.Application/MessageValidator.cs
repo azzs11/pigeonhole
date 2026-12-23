@@ -79,6 +79,10 @@ public static class MessageValidator
         {
             errors["body"] = ["Provide text, html, or both."];
         }
+        else if (text?.Contains('\0', StringComparison.Ordinal) == true || html?.Contains('\0', StringComparison.Ordinal) == true)
+        {
+            errors["body"] = ["Text and html must not contain NUL (U+0000) characters."];
+        }
         else if (Encoding.UTF8.GetByteCount(text ?? string.Empty) + Encoding.UTF8.GetByteCount(html ?? string.Empty) > options.MaxBodyBytes)
         {
             errors["body"] = [$"Text and html together must be at most {options.MaxBodyBytes} bytes."];
