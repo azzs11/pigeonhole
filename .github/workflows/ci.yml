@@ -85,6 +85,8 @@ jobs:
         run: npx tsc -b
       - name: Component tests
         run: npm test
+      - name: Lint the API contract
+        run: npx --yes @stoplight/spectral-cli@6.17.1 lint openapi/relay.json --ruleset openapi/.spectral.yaml --fail-severity warn
 
   compose:
     # The README promise: `docker compose up` on a clean machine, then one request reaches the test inbox.

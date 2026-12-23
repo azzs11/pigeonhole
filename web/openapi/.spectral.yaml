@@ -1,0 +1,11 @@
+# Lint rules for relay.json, the contract the API serves (checked against the API by
+# tests/Relay.IntegrationTests/OpenApiContractTests.cs). Any remaining finding fails CI.
+extends: ["spectral:oas"]
+rules:
+  # The document is generated from minimal API endpoints, which carry tags but no names or prose.
+  operation-operationId: off
+  operation-description: off
+  info-description: off
+  info-contact: off
+  # The address it was exported from; clients set their own.
+  oas3-server-trailing-slash: off

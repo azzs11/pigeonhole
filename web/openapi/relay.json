@@ -70,6 +70,25 @@
         }
       }
     },
+    "/v1/sandbox/demo-key": {
+      "post": {
+        "tags": [
+          "Sandbox"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoKeyResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/messages": {
       "post": {
         "tags": [
@@ -1129,6 +1148,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DemoKeyResult": {
+        "required": [
+          "key",
+          "prefix",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
