@@ -92,7 +92,7 @@ Each figure here links to the results file it came from. Full method and raw num
 <!-- testing:start -->
 | Test | What it does | Result |
 |---|---|---|
-| Unit, architecture and integration tests | xUnit against real PostgreSQL and Mailpit (Testcontainers) | 228 tests (154 unit, 8 architecture, 66 integration), all passing |
+| Unit, architecture and integration tests | xUnit against real PostgreSQL and Mailpit (Testcontainers) | 241 tests (159 unit, 8 architecture, 74 integration), all passing |
 | Property-based tests (FsCheck) | 7 invariants (state machine, backoff bounds, fingerprinting, the card scanner, header injection), 2,000 generated cases each | all hold |
 | Line coverage | unit + integration, migrations and generated code excluded | 85.6% ([summary](bench/results/coverage/summary.json)) |
 | MailChaos across seeds | 5 seeds × 10,000 messages at 5% and 10% faults | 0 lost, 0 duplicates in every run ([runs](bench/results/mailchaos-seeds/)) |

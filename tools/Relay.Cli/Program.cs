@@ -3,7 +3,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Relay.Application;
+using Relay.Domain;
 using Relay.Infrastructure;
+using Relay.Infrastructure.Delivery;
+using Relay.Infrastructure.Observability;
 using Relay.Infrastructure.Persistence;
 
 const string Usage = """
@@ -14,6 +17,10 @@ const string Usage = """
       relay tenants quota --tenant <name> --daily <recipients per UTC day>
       relay tenants pause --tenant <name> --reason <text>
       relay tenants resume --tenant <name>
+      relay messages send-test --tenant <name> --to <address> [--from <address>] [--wait <seconds>]
+      relay messages dead --tenant <name> [--limit 50]
+      relay messages replay --tenant <name> --id <message id> [--allow-duplicate]
+      relay messages replay --tenant <name> --all [--limit 50]
       relay runs create --tenant <name> --trusted a@x.test,b@y.test [--allowed-domains example.com] [--ttl 120]
 
     Connection string: ConnectionStrings__Relay environment variable, else appsettings.json.
@@ -22,7 +29,8 @@ const string Usage = """
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
 var connectionString = builder.Configuration.GetConnectionString("Relay")
     ?? throw new InvalidOperationException("ConnectionStrings:Relay is not configured.");
-builder.Services.AddRelayCore(connectionString, new MessagingOptions());
+builder.Services.AddRelayCore(
+    connectionString, builder.Configuration.GetSection(MessagingOptions.Section).Get<MessagingOptions>() ?? new MessagingOptions());
 using var host = builder.Build();
 await using var scope = host.Services.CreateAsyncScope();
 var services = scope.ServiceProvider;
@@ -89,6 +97,38 @@ switch (args)
         Console.WriteLine($"  claude mcp add relay --env RELAY_URL=http://localhost:5238/ --env RELAY_RUN_TOKEN={created.Token} -- dotnet run --project {mcpProject}");
         return 0;
 
+    case ["messages", var verb, ..] when Option("--tenant") is { } mailTenant && verb is "send-test" or "dead" or "replay":
+        var sender = await services.GetRequiredService<RelayDbContext>().Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Name == mailTenant);
+        if (sender is null)
+        {
+            await Console.Error.WriteLineAsync($"No tenant named {mailTenant}.");
+            return 1;
+        }
+
+        if (!int.TryParse(Option("--limit") ?? "50", out var limit) || limit is < 1 or > 1000
+            || !int.TryParse(Option("--wait") ?? "30", out var wait) || wait is < 0 or > 600)
+        {
+            await Console.Error.WriteLineAsync("--limit must be 1-1000 and --wait 0-600.");
+            return 2;
+        }
+
+        switch (verb)
+        {
+            case "send-test" when Option("--to") is { } to:
+                return await SendTestAsync(sender.Id, to, Option("--from"), TimeSpan.FromSeconds(wait));
+            case "dead":
+                return await ListDeadAsync(sender.Id, limit);
+            case "replay" when Guid.TryParse(Option("--id"), out var messageId) && !args.Contains("--all"):
+                return await ReplayAsync(sender.Id, messageId, args.Contains("--allow-duplicate"));
+            case "replay" when args.Contains("--all") && !args.Contains("--id") && !args.Contains("--allow-duplicate"):
+                var all = await services.GetRequiredService<DeadLetterOffice>().ReplayAllAsync(sender.Id, limit, CancellationToken.None);
+                Console.WriteLine($"Queued {all.Queued}; left {all.Skipped} that may already have been sent or had moved on.");
+                return 0;
+            default:
+                await Console.Error.WriteLineAsync(Usage);
+                return 2;
+        }
+
     case ["tenants", var action, ..] when Option("--tenant") is { } name && action is "quota" or "pause" or "resume":
         var db = services.GetRequiredService<RelayDbContext>();
         var found = await db.Tenants.SingleOrDefaultAsync(t => t.Name == name);
@@ -121,4 +161,92 @@ switch (args)
     default:
         await Console.Error.WriteLineAsync(Usage);
         return 2;
+}
+
+// Goes through the normal path (validation, quota, outbox, worker), so it tests what a real send uses.
+async Task<int> SendTestAsync(Guid tenantId, string to, string? from, TimeSpan wait)
+{
+    var outcome = await services.GetRequiredService<SendMessageHandler>().HandleAsync(tenantId, new SendMessageRequest
+    {
+        From = from,
+        To = [to],
+        Subject = "Pigeonhole test message",
+        Text = "If you can read this, Pigeonhole can deliver to this address.",
+    }, idempotencyKey: null, CancellationToken.None);
+    if (outcome is not SendAccepted accepted)
+    {
+        await Console.Error.WriteLineAsync(outcome switch
+        {
+            SendInvalid invalid => string.Join("; ", invalid.Errors.SelectMany(e => e.Value.Select(v => $"{e.Key}: {v}"))),
+            SendSuppressed => "Not accepted: the address is on the suppression list.",
+            SendQuotaExceeded => "Not accepted: the tenant's daily quota is used up.",
+            SendPaused paused => $"Not accepted: sending is paused ({paused.Reason}).",
+            _ => $"Not accepted: {outcome.GetType().Name}.",
+        });
+        return 1;
+    }
+
+    var id = accepted.Message.Id;
+    Console.WriteLine($"Accepted {id}. Waiting up to {wait.TotalSeconds:0} s for a worker.");
+    var messages = services.GetRequiredService<IMessageRepository>();
+    var deadline = DateTimeOffset.UtcNow + wait;
+    while (true)
+    {
+        var message = (await messages.FindAsync(tenantId, id, CancellationToken.None))!;
+        var settled = message.Status is not (MessageStatus.Accepted or MessageStatus.Sending);
+        if (settled || DateTimeOffset.UtcNow >= deadline)
+        {
+            var explanation = MessageExplainer.Explain(message);
+            Console.WriteLine($"{message.Status}: {explanation.Summary}");
+            if (message.Status is MessageStatus.Sent or MessageStatus.Delivered)
+            {
+                return 0;
+            }
+
+            Console.WriteLine(EmailMaskingEnricher.Mask(explanation.Steps[^1].Explanation));
+            return 1;
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+    }
+}
+
+async Task<int> ListDeadAsync(Guid tenantId, int limit)
+{
+    var letters = await services.GetRequiredService<DeadLetterOffice>().ListAsync(tenantId, limit, CancellationToken.None);
+    foreach (var letter in letters)
+    {
+        // Provider replies often quote the recipient; mask addresses as the logs do.
+        Console.WriteLine($"{letter.Id}  {letter.DeadLetteredAt:u}  {letter.Recipients} recipient(s)"
+            + $"{(letter.MayHaveBeenSent ? "  MAY HAVE BEEN SENT" : string.Empty)}  {EmailMaskingEnricher.Mask(letter.Reason ?? string.Empty)}");
+    }
+
+    Console.WriteLine(letters.Count == limit ? $"First {limit}, oldest first; raise --limit for more." : $"{letters.Count} dead letter(s).");
+    return 0;
+}
+
+async Task<int> ReplayAsync(Guid tenantId, Guid messageId, bool allowDuplicate)
+{
+    ReplayResult result;
+    try
+    {
+        result = await services.GetRequiredService<DeadLetterOffice>().ReplayAsync(tenantId, messageId, allowDuplicate, CancellationToken.None);
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        await Console.Error.WriteLineAsync("The message changed while it was being replayed. Look at it again before retrying.");
+        return 1;
+    }
+
+    var (text, code) = result switch
+    {
+        ReplayResult.Queued => ($"Queued {messageId}.", 0),
+        ReplayResult.NotFound => ("No such message for this tenant.", 1),
+        ReplayResult.NotReplayable => ("Not a dead letter, or already back in the queue.", 1),
+        ReplayResult.MayHaveBeenSent => ("An earlier attempt may have been sent. Check with the provider first; "
+            + "to resend anyway and accept a possible duplicate, add --allow-duplicate.", 1),
+        _ => throw new InvalidOperationException($"Unhandled result {result}."),
+    };
+    await (code == 0 ? Console.Out : Console.Error).WriteLineAsync(text);
+    return code;
 }

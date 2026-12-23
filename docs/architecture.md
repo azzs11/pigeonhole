@@ -36,7 +36,7 @@ flowchart LR
 | `Relay.Api` | HTTP endpoints, auth, rate limits, ProblemDetails | Infrastructure |
 | `Relay.Worker` | Hosted services: outbox relay and metrics snapshots | Infrastructure |
 | `Relay.Mcp` | Thin MCP client: every check happens in the API | (HTTP only) |
-| `tools/Relay.Cli` | Migrations, keys, agent runs, tenant quota and pause | Infrastructure |
+| `tools/Relay.Cli` | Migrations, keys, agent runs, tenant quota and pause, test sends, dead-letter replay | Infrastructure |
 
 `tests/Relay.ArchitectureTests` (NetArchTest) fails the build if a dependency points outward.
 
@@ -57,11 +57,11 @@ flowchart LR
    |---|---|---|
    | Sent | Provider accepted it | → Sent |
    | Transient | Definitely not sent | Next provider, or back to Accepted with backoff |
-   | Rejected | Not sent, retrying won't help | → DeadLettered |
+   | Rejected | Not sent, retrying won't help | → DeadLettered (Unknown if an earlier attempt may have been sent) |
    | Unknown | May have been sent (timeout, crash after the call) | → Unknown; **never** fails over |
 
 4. **Reconcile.** Unknown messages on a provider that deduplicates (Resend) are retried on that
-   provider only. Others follow `Relay:Delivery:UnknownOutcome` (`Hold` by default, or
+   provider only, until it answers or the attempts run out. Others follow `Relay:Delivery:UnknownOutcome` (`Hold` by default, or
    `RetryAfterWindow`). A lease that expires while a message is still Sending also produces
    Unknown, not a resend.
 5. **Feedback.** Provider webhooks (Resend: Svix signature; SES: SNS signature) become

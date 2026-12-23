@@ -35,6 +35,7 @@ public static class MessageExplainer
             (MessageStatus.Sent, MessageStatus.Delivered) => $"The recipient's mail server accepted it{why}.",
             (MessageStatus.Sent, MessageStatus.Bounced) => $"It bounced{why}. A hard bounce adds the address to the suppression list.",
             (MessageStatus.Sent, MessageStatus.Accepted) => $"A temporary (soft) bounce; it will be retried with backoff{why}.",
+            (MessageStatus.DeadLettered, MessageStatus.Accepted) => $"An operator put it back in the queue{why}.",
             (_, MessageStatus.DeadLettered) => $"Delivery was abandoned{why}. It needs an operator to look at it.",
             (MessageStatus.Accepted, MessageStatus.Rejected) => $"Not sent{why}.",
             (MessageStatus.Accepted, MessageStatus.Held) => $"Held for human approval{why}.",

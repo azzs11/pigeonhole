@@ -24,6 +24,7 @@ relay tenants quota --tenant acme --daily 5000
 relay tenants pause  --tenant acme          # stops accepting; queued mail waits
 relay tenants resume --tenant acme
 relay runs create --tenant acme --trusted maya@example.test   # agent run token + MCP command
+relay messages send-test --tenant acme --to you@example.test  # one real send through the queue; waits for the result
 ```
 
 ## Symptoms
@@ -47,9 +48,19 @@ been sent", and Pigeonhole will not guess.
   and `ReconcileWindowSeconds` to longer than your provider's slowest webhook. This accepts a
   possible duplicate.
 - `GET /v1/messages/{id}/explain` says which attempt went Unknown and why.
+- To resend one by hand, check the provider's own log first. If it isn't there, run
+  `relay messages replay --tenant acme --id <message> --allow-duplicate`.
 
 **Dead letters.** `MaxAttempts` (6) ran out, or the provider rejected the message outright. The
-timeline has the provider's reason. Fix the cause and send again with a **new** `Idempotency-Key`.
+timeline has the provider's reason. Fix the cause, then put them back in the queue:
+
+```bash
+relay messages dead   --tenant acme                  # list, oldest first, with the reason
+relay messages replay --tenant acme --id <message>   # one message
+relay messages replay --tenant acme --all            # up to --limit (50) of them
+```
+
+A replay keeps the message, its Message-ID and its timeline, and starts a fresh set of attempts.
 
 **Agent mail held.** Approvals page, or `GET /v1/approvals`. The card says which rule fired.
 Pending approvals expire after 60 minutes and their messages become Rejected.
