@@ -11,7 +11,7 @@ Docker Desktop), on 2026-11-25 and 2026-11-26.
 | Line coverage | 85.6% of `src/` | `bench/results/coverage/summary.json` |
 | MailChaos, 5 seeds × 10,000 messages | 0 lost, 0 duplicates for the outbox + Unknown design | `bench/results/mailchaos-seeds/` |
 | Real crash test (`kill -9`) | 0 lost, 0 duplicates across 23,000 messages and 129 kills | `bench/results/crash/` |
-| Load test, accept path (clean runner, 3 rounds) | one tenant: clean at 500 req/s (p99 9–12 ms), fails at 750. Twenty tenants: clean at 750 req/s, queue but don't fail above it | `bench/results/load/ci/` |
+| Load test, accept path (clean runner, 3 rounds) | Twenty tenants: clean at 750 req/s, queue but don't fail above it. One tenant: clean at 500 req/s there, but not on every machine or in every run (section 5.3) | `bench/results/load/ci/` |
 | Mutation testing | Domain 34.0% → 55.3%, Guard 37.9% → 49.7% (88.3% of covered code), Application 53.1% → 66.0% | `bench/results/mutation/summary.json` |
 
 ## 1. Property-based tests
@@ -211,8 +211,8 @@ these runs.
 
 The manually triggered `load` workflow (`.github/workflows/load.yml`, run 45766373709) runs the
 same script on a fresh GitHub runner: 4 vCPU, Ubuntu, with the load generator on the same runner.
-It does three rounds of each configuration, alternated (`bench/results/load/ci/`). This time the
-rounds agree:
+It does three rounds of each configuration, alternated (`bench/results/load/ci/`). The rounds of
+this run agree; section 5.3 has a run on another runner that came out differently:
 
 | | 250/s | 500/s | 750/s | 1,000/s | 1,250/s |
 |---|---|---|---|---|---|
@@ -221,7 +221,7 @@ rounds agree:
 
 What this shows:
 
-- **One tenant tops out between 500 and 750 req/s.** Every accept for a tenant takes its row lock
+- **One tenant topped out between 500 and 750 req/s here.** Every accept for a tenant takes its row lock
   for the quota update, so a single tenant's accepts run one after another. Twenty tenants at the
   same total rate are clean, which confirms the tenant row is the single-tenant bound.
 - **The service as a whole sustains about 750 req/s** with API and PostgreSQL limited to 2 vCPU
@@ -229,6 +229,34 @@ What this shows:
   latency in seconds.
 - **Raising the single-tenant limit** would mean taking the quota off the hot row, for example by
   reserving it in batches or keeping counters per time slice. Not done yet.
+
+### 5.3 One tenant can collapse below that
+
+A second run of the workflow on another runner (51350213657, `bench/results/load/ci-second-runner/`)
+looked like a regression. One tenant queued for seconds at 250 req/s in all three rounds, and timed
+out at 500. Twenty tenants stayed clean at 500. To see whether the code or the runner had changed,
+the old commit (`7525394`) and the new one (`8d82ed1`) then ran on one laptop, alternated, 30 s each
+with one tenant at 500 req/s (`bench/results/load/one-tenant/`):
+
+| Round | Old code | New code |
+|---|---|---|
+| 1 | 0 errors, p50 2.3 ms | 0 errors, p50 10.2 s |
+| 2 | 10,923 timeouts | 10,988 timeouts |
+
+The old version collapsed too, about as badly, and it also ran clean, as it did in one of the two
+runs in `laptop-variance/`. Two rounds are too few to rule out a small difference between the
+versions, but they show that one run says little here: with one tenant, the same code has two ways
+to run. While requests keep up, the tenant row is free most of the time. Once enough of them wait
+for it at the same time, accepts get slower than requests arrive, and at that rate the queue never
+drains.
+
+A slower disk makes this start earlier, because the row stays locked until its commit is flushed. With
+every commit delayed by 4 ms (`COMMIT_DELAY_US=4000`, `bench/results/load/slow-disk/`), both versions
+queued for seconds at 250 req/s with one tenant. With twenty they stayed clean, p99 11 ms: their
+commits share flushes.
+
+So the weekly job measures the last release and the current code on the same runner, and only the
+twenty-tenant rate decides whether it passes.
 
 ## 6. Mutation testing
 
@@ -315,8 +343,8 @@ minutes.
 A part that doesn't finish counts as a failure. The attacks are ordinary integration tests
 (`tests/Relay.IntegrationTests/Gauntlet`), so they also run on every push.
 
-Two more jobs run weekly: the load test, which fails if the sustained rate drops by more than 10%
-(`bench/check_load.py`), and an OWASP ZAP baseline scan of the dashboard (`deploy/zap-baseline.conf`).
+Two more jobs run weekly: the load test, which fails if twenty tenants get more than 10% less through
+than with the last release on the same runner (`bench/check_load.py`, section 5.3), and an OWASP ZAP baseline scan of the dashboard (`deploy/zap-baseline.conf`).
 
 ### What it found while it was being built
 
@@ -329,7 +357,8 @@ Two more jobs run weekly: the load test, which fails if the sustained rate drops
 ## 9. Not done
 
 - **Network faults through Toxiproxy.**
-- **A higher single-tenant ceiling** (quota off the hot row, section 5.2).
+- **A higher single-tenant ceiling** (quota off the hot row, sections 5.2 and 5.3). One very busy
+  tenant can still make its own accepts queue for seconds.
 
 ## Reproduce
 
@@ -341,6 +370,7 @@ dotnet run -c Release --project bench/MailChaos -- --rates 0.05,0.1 --seed 3 --o
 docker compose -f compose.yaml -f bench/stack/compose.bench.yaml up -d --build
 bench/crash-test.sh <api-key> 5000 3 1.0 45
 bench/run-load.sh 20 my-run                            # fresh stack, 20 tenants
+COMMIT_DELAY_US=4000 bench/run-load.sh 1 slow 250       # one tenant on a slow disk
 bench/run-gauntlet.sh --quick                           # every attack, one report
 bench/run-mutation.sh                                   # Stryker on Domain, Guard, Application
 dotnet run -c Release --project bench/LoadTest -- --key <api-key>    # targets the bench overlay's API port
