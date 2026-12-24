@@ -1,17 +1,17 @@
 name: load
 
-# Accept-path load test on a clean runner: a laptop with other apps open varies by more than 10x
-# between identical runs (docs/testing.md). Three rounds of 1 tenant vs 20 tenants, alternated,
-# each from a fresh database. Weekly, because it takes about 25 minutes. Fails if the sustained rate drops by
-# more than 10% against the stored results (bench/check_load.py).
+# Accept-path load test: this code against the last release, on the same runner, in alternating rounds of
+# 1 and 20 tenants, each from a fresh database, because two runners cannot be compared with each other
+# (docs/testing.md, section 5.3). Weekly, because it takes about 40 minutes. Fails if the rate that 20 tenants
+# complete drops by more than 10% (bench/check_load.py).
 on:
   schedule:
     - cron: "11 3 * * 0"
   workflow_dispatch:
     inputs:
-      rates:
-        description: Requests per second for each step
-        default: "250,500,750,1000,1250"
+      baseline:
+        description: Tag or commit to compare with (default, the last release)
+        default: ""
 
 permissions:
   contents: read
@@ -19,39 +19,54 @@ permissions:
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      RATES: "250,500,1000"
+      # An old baseline must still build after an advisory is published for one of its packages.
+      NuGetAudit: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
-      - name: Build the stack images
-        run: docker compose -f compose.yaml -f bench/stack/compose.bench.yaml build api
-
-      - name: Run 1 vs 20 tenants, three rounds
+      - name: Check out the baseline
         env:
-          RATES: ${{ inputs.rates || '250,500,750,1000,1250' }}
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          # Before the first release: the commit the results in docs/testing.md came from.
+          ref="${BASELINE:-$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo 7525394)}"
+          git worktree add --detach "$RUNNER_TEMP/baseline" "$ref"
+          echo "Baseline: $ref" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build both APIs
+        run: |
+          for src in "$RUNNER_TEMP/baseline" .; do
+            sed -i 's|^WORKDIR /src$|&\nENV NuGetAudit=false|' "$src/deploy/Dockerfile.dotnet"
+            docker compose -f "$src/compose.yaml" -f "$src/bench/stack/compose.bench.yaml" build api
+          done
+
+      - name: Run both, three alternating rounds
         run: |
           nproc
-          mv bench/results/load/ci "$RUNNER_TEMP/stored"
           for round in 1 2 3; do
             for tenants in 1 20; do
-              bench/run-load.sh "$tenants" "ci-tenants-$tenants-r$round" "$RATES"
+              RELAY_SRC="$RUNNER_TEMP/baseline" bench/run-load.sh "$tenants" "ab/base-tenants-$tenants-r$round" "$RATES"
+              bench/run-load.sh "$tenants" "ab/head-tenants-$tenants-r$round" "$RATES"
             done
           done
 
-      - name: Compare with the stored results
-        run: |
-          mkdir "$RUNNER_TEMP/new"
-          cp bench/results/load/ci-*.json "$RUNNER_TEMP/new/"
-          python3 -I bench/check_load.py "$RUNNER_TEMP/stored" "$RUNNER_TEMP/new"
+      - name: Compare
+        run: python3 -I bench/check_load.py bench/results/load/ab | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash # with pipefail, so that tee does not hide a failure
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: load-${{ github.run_number }}
-          path: bench/results/load/ci-*.json
+          path: bench/results/load/ab/*.json
           retention-days: 90

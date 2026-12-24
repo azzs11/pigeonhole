@@ -1,0 +1,28 @@
+{
+  "benchmark": "accept latency (open loop)",
+  "generatedAt": "2026-12-23T16:13:31.680404+00:00",
+  "tenants": 1,
+  "environment": {
+    "label": "api 2 vCPU, postgres 2 vCPU, 1 tenant(s), worker stopped, fresh database",
+    "cpus": 10,
+    "os": "macOS 27.0.0"
+  },
+  "secondsPerStep": 30,
+  "warmupSeconds": 5,
+  "steps": [
+    {
+      "rate": 500,
+      "sent": 15000,
+      "ok": 4077,
+      "errors": 10923,
+      "byStatus": {
+        "202": 4077,
+        "-1": 10923
+      },
+      "p50": 16605.39,
+      "p95": 27838.62,
+      "p99": 29045.61,
+      "max": 30004.96
+    }
+  ]
+}

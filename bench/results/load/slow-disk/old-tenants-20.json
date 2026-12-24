@@ -1,0 +1,27 @@
+{
+  "benchmark": "accept latency (open loop)",
+  "generatedAt": "2026-12-23T16:07:43.954824+00:00",
+  "tenants": 20,
+  "environment": {
+    "label": "api 2 vCPU, postgres 2 vCPU, 20 tenant(s), worker stopped, fresh database, commits delayed 4000 us",
+    "cpus": 10,
+    "os": "macOS 27.0.0"
+  },
+  "secondsPerStep": 30,
+  "warmupSeconds": 5,
+  "steps": [
+    {
+      "rate": 250,
+      "sent": 7500,
+      "ok": 7500,
+      "errors": 0,
+      "byStatus": {
+        "202": 7500
+      },
+      "p50": 6.49,
+      "p95": 9.04,
+      "p99": 11.04,
+      "max": 24.32
+    }
+  ]
+}

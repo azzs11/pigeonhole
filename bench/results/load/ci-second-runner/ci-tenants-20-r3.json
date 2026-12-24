@@ -1,0 +1,81 @@
+{
+  "benchmark": "accept latency (open loop)",
+  "generatedAt": "2026-12-23T14:35:31.9873578+00:00",
+  "tenants": 20,
+  "environment": {
+    "label": "api 2 vCPU, postgres 2 vCPU, 20 tenant(s), worker stopped, fresh database",
+    "cpus": 4,
+    "os": "Ubuntu 26.04.1 LTS"
+  },
+  "secondsPerStep": 30,
+  "warmupSeconds": 5,
+  "steps": [
+    {
+      "rate": 250,
+      "sent": 7500,
+      "ok": 7500,
+      "errors": 0,
+      "byStatus": {
+        "202": 7500
+      },
+      "p50": 5.7,
+      "p95": 25.47,
+      "p99": 86.25,
+      "max": 161.64
+    },
+    {
+      "rate": 500,
+      "sent": 15000,
+      "ok": 15000,
+      "errors": 0,
+      "byStatus": {
+        "202": 15000
+      },
+      "p50": 274.56,
+      "p95": 832.63,
+      "p99": 881.63,
+      "max": 1122.92
+    },
+    {
+      "rate": 750,
+      "sent": 22500,
+      "ok": 22500,
+      "errors": 0,
+      "byStatus": {
+        "202": 22500
+      },
+      "p50": 9907.13,
+      "p95": 16156.93,
+      "p99": 16203.6,
+      "max": 16275.34
+    },
+    {
+      "rate": 1000,
+      "sent": 30000,
+      "ok": 28053,
+      "errors": 1947,
+      "byStatus": {
+        "202": 28053,
+        "-1": 1947
+      },
+      "p50": 16688.28,
+      "p95": 28496.16,
+      "p99": 29727.54,
+      "max": 29999.2
+    },
+    {
+      "rate": 1250,
+      "sent": 37500,
+      "ok": 22741,
+      "errors": 14759,
+      "byStatus": {
+        "202": 22741,
+        "-1": 14759
+      },
+      "p50": 16394.79,
+      "p95": 28445.25,
+      "p99": 29688.92,
+      "max": 30000.06
+    }
+  ]
+}

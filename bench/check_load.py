@@ -1,9 +1,9 @@
-"""Weekly gate for the load test: has the rate the API sustains dropped by more than 10%?
+"""Weekly gate for the load test: does this code accept more than 10% fewer requests than the baseline?
 
-A rate is sustained if nothing failed and p99 stayed under a second. Past its limit the API may queue
-requests instead of failing them, so errors alone would miss it. Compares the median over the rounds, because
-single rounds on shared runners vary; for the same reason latency below that limit is not compared.
-Usage: python3 -I bench/check_load.py <stored-dir> <new-dir>   (directories of ci-tenants-<n>-r<round>.json)
+Both sides must come from the same machine, in alternating rounds, because runners differ. Scores each round by
+the best rate it completed over its steps, and compares the medians over the rounds. The rounds with one tenant
+are only reported: the same code can run clean or collapse there (docs/testing.md, section 5.3).
+Usage: python3 -I bench/check_load.py <results-dir>   (base-tenants-<n>-r<round>.json, head-tenants-<n>-r<round>.json)
 """
 import json
 import pathlib
@@ -11,30 +11,38 @@ import re
 import statistics
 import sys
 
-
-QUEUEING_MS = 1000
-
-
-def sustained(folder: pathlib.Path) -> dict[int, float]:
-    rounds: dict[int, list[int]] = {}
-    for file in sorted(folder.glob("ci-tenants-*-r*.json")):
-        tenants = int(re.fullmatch(r"ci-tenants-(\d+)-r\d+", file.stem)[1])
-        clean = 0
-        for step in json.loads(file.read_text())["steps"]:
-            if step["errors"] or step["p99"] >= QUEUEING_MS:
-                break
-            clean = step["rate"]
-        rounds.setdefault(tenants, []).append(clean)
-    return {t: statistics.median(r) for t, r in rounds.items()}
+TOLERANCE = 0.10
 
 
-stored, new = (sustained(pathlib.Path(d)) for d in sys.argv[1:3])
-if not stored:
-    sys.exit(f"no stored results in {sys.argv[1]}")
-failed = False
-for tenants, before in stored.items():
-    now = new.get(tenants)
-    bad = now is None or now < before * 0.9
-    failed |= bad
-    print(f"{tenants} tenant(s): {now if now is not None else 'no result'} requests/s sustained, stored {before} -> {'WORSE' if bad else 'ok'}")
-sys.exit(1 if failed else 0)
+def completed_per_second(report: dict) -> float:
+    """Best over the steps of accepted requests / time until the last answer. A queue makes that time longer."""
+    return max(step["ok"] / (report["secondsPerStep"] + step["max"] / 1000) if step["ok"] else 0 for step in report["steps"])
+
+
+def scores(folder: pathlib.Path, side: str) -> dict[int, list[float]]:
+    rounds: dict[int, list[float]] = {}
+    for file in sorted(folder.glob(f"{side}-tenants-*-r*.json")):
+        tenants = int(re.fullmatch(rf"{side}-tenants-(\d+)-r\d+", file.stem)[1])
+        rounds.setdefault(tenants, []).append(completed_per_second(json.loads(file.read_text())))
+    return rounds
+
+
+def main(folder: pathlib.Path) -> int:
+    base, head = scores(folder, "base"), scores(folder, "head")
+    if not any(t > 1 for t in base) or base.keys() != head.keys() or any(len(base[t]) != len(head[t]) for t in base):
+        print(f"need the same rounds for both sides, with several tenants, in {folder}, got base {base} and head {head}")
+        return 1
+    failed = False
+    for tenants in sorted(base):
+        before, now = statistics.median(base[tenants]), statistics.median(head[tenants])
+        worse = now < before * (1 - TOLERANCE)
+        gated = tenants > 1
+        failed |= worse and gated
+        rounds = " ".join(f"{b:.0f}/{h:.0f}" for b, h in zip(base[tenants], head[tenants]))
+        verdict = "not gated" if not gated else "WORSE" if worse else "ok"
+        print(f"{tenants} tenant(s): {now:.0f} requests/s, baseline {before:.0f} -> {verdict}   (rounds, base/head: {rounds})")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(pathlib.Path(sys.argv[1])))
