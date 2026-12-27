@@ -56,16 +56,16 @@
       },
       "WireMock.Net": {
         "type": "Direct",
-        "requested": "[2.37.0, )",
-        "resolved": "2.37.0",
-        "contentHash": "q+dX98jLF39L12Uhb/gaICk2UrRTR1uRxpLMaMo2P9Xk3RxZ1nvs6tQWEBbH+i0KeqAVmlSgcixoGA0My2nLyw==",
+        "requested": "[2.39.0, )",
+        "resolved": "2.39.0",
+        "contentHash": "RubqdANAyVCBrXYFddnnnPeCrdBBK55iCd11OkF7H5bf49RiPLrm5G0TPE2PPnVbcW4cRrBwU7hflGqWawQ5Tw==",
         "dependencies": {
-          "WireMock.Net.GraphQL": "2.37.0",
-          "WireMock.Net.Matchers.SystemTextJsonPath": "2.37.0",
-          "WireMock.Net.MimePart": "2.37.0",
-          "WireMock.Net.Minimal": "2.37.0",
-          "WireMock.Net.OpenTelemetry": "2.37.0",
-          "WireMock.Net.ProtoBuf": "2.37.0"
+          "WireMock.Net.GraphQL": "2.39.0",
+          "WireMock.Net.Matchers.SystemTextJsonPath": "2.39.0",
+          "WireMock.Net.MimePart": "2.39.0",
+          "WireMock.Net.Minimal": "2.39.0",
+          "WireMock.Net.OpenTelemetry": "2.39.0",
+          "WireMock.Net.ProtoBuf": "2.39.0"
         }
       },
       "xunit": {
@@ -1249,8 +1249,8 @@
       },
       "MimeKit.Core": {
         "type": "Transitive",
-        "resolved": "5.1.1",
-        "contentHash": "qxMi1kECCCG07Z/Yogvc1TXRNTJvpDhV2j4blHmpm4Ddjsacj6iKqb6WopMBf14zOCpCjPWDi0GciAp8MCj9tw=="
+        "resolved": "5.2.0",
+        "contentHash": "70fuALKkNl9z/fpuRfIv7EkCsE27c649E0crdYlRiTBQiI5r/m55gDgoXMzi8XRO88s5D+6LOVsXoPkeODWvaQ=="
       },
       "ModelContextProtocol.Core": {
         "type": "Transitive",
@@ -1521,40 +1521,40 @@
       },
       "WireMock.Net.Abstractions": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "fpdw47OK1r//yVZj/3ojHKulynmhnvDeUlyLrXq0/beyf1AOUZ2xZdo1arXtjuUlM8ikRyPLTCKVjPd9Pqx12Q=="
+        "resolved": "2.39.0",
+        "contentHash": "XhzUxlFWQZpFOUM0mJjygbhHY+R03HJz3A3xLGuf1GXWjYAw2Jw6+BlM+eyBLZLiDiM63dR6OY1vgm+lB9ET1g=="
       },
       "WireMock.Net.GraphQL": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "WTcIqcW5sp4Tx0R1qhrFHhHdjUZExHdbrw2YoQY2ZPJ8Ltxja6TLPVblf5e8r37Pw5tjOfCcj5kvfAUcb40ZQQ==",
+        "resolved": "2.39.0",
+        "contentHash": "HAznh1envE8fawXNmq5d9vuBLpWhYCIjowKNQiKhKe3Nca7i4UH5iU7j1ThCuj9nhXa7WXVXCsWJpIiM6YgLjQ==",
         "dependencies": {
           "GraphQL.NewtonsoftJson": "8.5.0",
-          "WireMock.Net.Shared": "2.37.0"
+          "WireMock.Net.Shared": "2.39.0"
         }
       },
       "WireMock.Net.Matchers.SystemTextJsonPath": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "+90LE6maXdemmlf9jwRBqE5rRSfIVYerBihTQRhdO/AP+C8v8p2uMaLZT+REiQ1j8tzaoqaKs4DkjNCph2qg2Q==",
+        "resolved": "2.39.0",
+        "contentHash": "/MS3z2Oyf7DVXJND+sSVt4f5c42+PHoqo6RfpVsqj0DsPftglsriS56eESqdZGy0SmoriiKjbQe6QEyoEYdiAA==",
         "dependencies": {
           "JsonPath.Net": "2.2.0",
-          "WireMock.Net.Shared": "2.37.0"
+          "WireMock.Net.Shared": "2.39.0"
         }
       },
       "WireMock.Net.MimePart": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "I9EV/We5LXsfuJPJyewHAohMz7BUmRhv+kMNqxbtyqPuRhPpLa1fpCBgxRTQa6hKwrYsnU4tTvHcGmGzVyMFdw==",
+        "resolved": "2.39.0",
+        "contentHash": "8YNiJw/4Z4/u3NN5nB68DcnGUHR88AtbmAHjCrApX+BvvHKIxdJIyoO5oCaM1AdSpiAVqpOOfy63L+7FdyXZSg==",
         "dependencies": {
           "Stef.Validation": "0.3.0",
-          "WireMock.Net.Shared": "2.37.0"
+          "WireMock.Net.Shared": "2.39.0"
         }
       },
       "WireMock.Net.Minimal": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "ZrnL25XwsWYstBEpEEjf5NuAm3VZmIkIidM9FZvzYkSmvfT0SSA93mNHMy/mnzggyqrb7LzzbnUPEtYEl3cOmQ==",
+        "resolved": "2.39.0",
+        "contentHash": "FbULP5vFzlqtKEPi6uG3BQo8druvUf6J7yjz9CI1VLlR3gJgksLHdIwnSVDrt+X9yaH4oJqcf0F87oawbrPfFg==",
         "dependencies": {
           "JmesPath.Net": "1.1.0",
           "Microsoft.Bcl.Cryptography": "10.0.16",
@@ -1564,48 +1564,48 @@
           "Scriban.Signed": "7.6.1",
           "SimMetrics.Net": "1.0.5",
           "TinyMapper.Signed": "4.0.0",
-          "WireMock.Net.OpenApiParser": "2.37.0",
-          "WireMock.Net.Shared": "2.37.0",
-          "WireMock.Org.Abstractions": "2.37.0"
+          "WireMock.Net.OpenApiParser": "2.39.0",
+          "WireMock.Net.Shared": "2.39.0",
+          "WireMock.Org.Abstractions": "2.39.0"
         }
       },
       "WireMock.Net.OpenApiParser": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "I3pOab5jF7A/ffhG244ww8weTArfQIHpcxd0/bStOC+/YeiycPt6hOJA3lCyk9S06T0bpV8VsuV8X7SoUx92Pw==",
+        "resolved": "2.39.0",
+        "contentHash": "OUbXQGv2A7gT/mdFd5HovtAPvjN4u/riPR53tTfJSYSlALd8809eIeuH1Cp5svQwi7kTxPdntjsL6L4fu7HZ4Q==",
         "dependencies": {
           "Newtonsoft.Json": "13.0.4",
           "RamlToOpenApiConverter.SourceOnly": "0.50.0",
           "RandomDataGenerator.Net": "1.0.19.1",
           "SharpYaml": "2.1.5",
           "Stef.Validation": "0.3.0",
-          "WireMock.Net.Abstractions": "2.37.0"
+          "WireMock.Net.Abstractions": "2.39.0"
         }
       },
       "WireMock.Net.OpenTelemetry": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "HSrzePv8CwrcbE9Ic6zmRl6xigJDAEVV3cThJXCotIueUg9AaV2u6IvjTw5JEsQ3T5cfJlUZF60pybXsQ5pipg==",
+        "resolved": "2.39.0",
+        "contentHash": "wlOqnAyF2eCd4CbDk/pDQQgmS4Llpe9iiUvVLKf4MsHpSkiMF7UKtouMqRLEJS32LVaFYq4C7L1e9jhiWDVerQ==",
         "dependencies": {
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.15.3",
           "OpenTelemetry.Extensions.Hosting": "1.15.3",
           "OpenTelemetry.Instrumentation.AspNetCore": "1.15.2",
-          "WireMock.Net.Shared": "2.37.0"
+          "WireMock.Net.Shared": "2.39.0"
         }
       },
       "WireMock.Net.ProtoBuf": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "ILjWYRnidBAJceYQcqWFSlw5WkLNSDs9T5TMOO0tkwSmnBBpu/mMpQJq4IRZtx3EqGQVoaVhyH8Q5Ea9xUZqKQ==",
+        "resolved": "2.39.0",
+        "contentHash": "dFwISB7j5LOHtQIcgOSoPri4A9c+MQ1sihl1JcwawaLXkRLD9NEvZqwPUD1nStf0fG5CWINAHf71ZCm9y9lNsw==",
         "dependencies": {
           "ProtoBufJsonConverter": "0.12.0",
-          "WireMock.Net.Shared": "2.37.0"
+          "WireMock.Net.Shared": "2.39.0"
         }
       },
       "WireMock.Net.Shared": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "+37Cs4xinXe8cV7APOh+Gd+nGvfaM443GHw+VXvtMqU/LuKYcR3Va/Y/N4YyqRRwwbRfn2T6JxF2dx+uZCM4NQ==",
+        "resolved": "2.39.0",
+        "contentHash": "4X4XixgU5HiXnxK/snAf3hUMmJo5jFtJcd0uRJ5XGWbEWs2BapepeKi3FA2f9XNk8WFBOmi5AXyqaWIUFfk3nw==",
         "dependencies": {
           "AnyOf": "0.5.0.1",
           "Handlebars.Net.Helpers": "2.5.5",
@@ -1618,13 +1618,13 @@
           "JsonConverter.Newtonsoft.Json": "0.14.0",
           "JsonConverter.System.Text.Json": "0.14.0",
           "Stef.Validation": "0.3.0",
-          "WireMock.Net.Abstractions": "2.37.0"
+          "WireMock.Net.Abstractions": "2.39.0"
         }
       },
       "WireMock.Org.Abstractions": {
         "type": "Transitive",
-        "resolved": "2.37.0",
-        "contentHash": "v8wRL+GNom4J/dD3OTuW4WQ7zuKKab7YYXoIwe7GyV5hLWNdYCe+KqyRq84eupKjeWfBgomoX5tZkM2m4Vy55Q=="
+        "resolved": "2.39.0",
+        "contentHash": "ps0wcohLbn2YxLredY+gulBCEa76ZCWp8MBHV3AuGtquxYfnqTf1lljfkCz6CzFlGenxGkrSjdLxHBwXO/C/iA=="
       },
       "XPath2": {
         "type": "Transitive",
@@ -1717,7 +1717,7 @@
         "dependencies": {
           "AWSSDK.SimpleEmailV2": "[4.1.101.1, )",
           "EFCore.NamingConventions": "[10.0.1, )",
-          "MailKit": "[5.1.1, )",
+          "MailKit": "[5.2.0, )",
           "Microsoft.Extensions.Http": "[11.0.1, )",
           "Microsoft.Extensions.Resilience": "[11.1.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
@@ -1761,11 +1761,11 @@
       },
       "MailKit": {
         "type": "CentralTransitive",
-        "requested": "[5.1.1, )",
-        "resolved": "5.1.1",
-        "contentHash": "vcOmgTo5AFVOWpUt356YU+eUcg7s+3xecSgMDegLJaXeQ8L68QWxQFAS+kPNvDZddMjoGhWuWSPxlGDCDLsNrg==",
+        "requested": "[5.2.0, )",
+        "resolved": "5.2.0",
+        "contentHash": "Ppqoq2BKkwwDDQJgsNmNRmr+qkDH6WSG8T3HrjX+qhkIzbohpHak0idVT/aF1L8VFhnMHOGIMAfxh9/2acxteg==",
         "dependencies": {
-          "MimeKit.Core": "5.1.1"
+          "MimeKit.Core": "5.2.0"
         }
       },
       "Microsoft.AspNetCore.OpenApi": {
